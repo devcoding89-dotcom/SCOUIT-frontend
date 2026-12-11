@@ -17,7 +17,7 @@ export function RoleAccessBoundary({
   children: ReactNode;
 }) {
   const router = useRouter();
-  const { status, workspace } = useAuthSession();
+  const { status, workspace, error } = useAuthSession();
   const authenticatedRole = workspace?.role;
   const decision = decideRoleAccess(
     status,
@@ -35,7 +35,7 @@ export function RoleAccessBoundary({
   if (decision.kind === "error") {
     return (
       <div className="role-access-message" role="alert">
-        <p>{decision.message}</p>
+        <p>{error ?? decision.message}</p>
         <button onClick={() => window.location.reload()} type="button">
           Retry
         </button>

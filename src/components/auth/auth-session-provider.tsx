@@ -41,6 +41,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+async function responseError(
+  response: Response,
+  fallback: string,
+): Promise<string> {
+  const body: unknown = await response.json().catch(() => null);
+  return isRecord(body) && typeof body.error === "string"
+    ? body.error
+    : fallback;
+}
+
 export function AuthSessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] =
     useState<AuthSessionContextValue["status"]>("loading");
@@ -65,11 +75,12 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (!csrfResponse.ok) {
-          throw new Error(
+          throw new Error(await responseError(
+            csrfResponse,
             csrfResponse.status >= 500
               ? "Centre authentication is temporarily unavailable."
               : "Could not verify the centre session.",
-          );
+          ));
         }
         const csrfData: unknown = await csrfResponse.json();
         if (!isCsrfResponse(csrfData)) {
@@ -82,21 +93,19 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
           headers: { "x-csrf-token": csrfData.csrfToken },
         });
         if (generation !== requestGeneration.current) return;
-        if (
-          sessionResponse.status === 401 ||
-          sessionResponse.status === 403
-        ) {
+        if (sessionResponse.status === 401) {
           setWorkspace(null);
           csrfToken.current = null;
           setStatus("unauthenticated");
           return;
         }
         if (!sessionResponse.ok) {
-          throw new Error(
+          throw new Error(await responseError(
+            sessionResponse,
             sessionResponse.status >= 500
               ? "Centre authentication is temporarily unavailable."
               : "Could not verify the centre session.",
-          );
+          ));
         }
         const sessionData: unknown = await sessionResponse.json();
         if (generation !== requestGeneration.current) return;
