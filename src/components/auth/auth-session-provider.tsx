@@ -218,7 +218,7 @@ export function AuthSessionBadge() {
     return (
       <>
         <span aria-hidden="true" />
-        Preview only
+        Not signed in
       </>
     );
   }

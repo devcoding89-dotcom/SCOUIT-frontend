@@ -13,7 +13,7 @@ export default function ParentLayout({ children }: { children: ReactNode }) {
   return (
     <RoleAccessBoundary
       role="parent"
-      allowPreview={process.env.NODE_ENV === "development"}
+      allowPreview={false}
     >
       {children}
     </RoleAccessBoundary>

@@ -70,10 +70,10 @@ export const studentSections = [
     title: "Learning resources and materials",
     eyebrow: "Study library",
     description:
-      "Browse illustrative revision notes and learning materials for your enrolled classes.",
+      "Browse learning materials available for your enrolled classes.",
     emptyTitle: "Learning resources are unavailable",
     emptyDescription:
-      "Sample materials will appear here when available for your enrolled subjects.",
+      "Materials will appear here when the backend returns resources for your enrolled subjects.",
   },
   {
     slug: "announcements",

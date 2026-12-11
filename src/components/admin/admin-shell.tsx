@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { adminSections } from "@/content/admin-sections";
-import { WorkspacePreviews } from "@/components/dashboard/workspace-previews";
 import { AuthSessionBadge } from "@/components/auth/auth-session-provider";
 
 const primaryNavigation = [
@@ -155,7 +154,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <div className="admin-preview-badge">
             <AuthSessionBadge />
           </div>
-          <WorkspacePreviews />
         </header>
 
         <div
@@ -173,7 +171,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </main>
         <footer className="admin-footer">
           <span>STOICS Educational Institute and Services</span>
-          <span>Admin workspace · Preview only</span>
+          <span>Admin workspace · Centre records</span>
         </footer>
       </div>
     </div>

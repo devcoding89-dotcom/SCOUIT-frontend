@@ -17,7 +17,7 @@ export default function TeacherLayout({ children }: { children: ReactNode }) {
   return (
     <RoleAccessBoundary
       role="teacher"
-      allowPreview={process.env.NODE_ENV === "development"}
+      allowPreview={false}
     >
       <TeacherShell>{children}</TeacherShell>
     </RoleAccessBoundary>

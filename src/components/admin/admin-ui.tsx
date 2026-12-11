@@ -43,7 +43,7 @@ export function DashboardWelcome({
         <span className="dashboard-welcome-mark" aria-hidden="true">
           {role === "admin" ? "A" : role === "teacher" ? "T" : "S"}
         </span>
-        <span className="dashboard-welcome-status">Preview workspace</span>
+        <span className="dashboard-welcome-status">Centre workspace</span>
         <strong>{asideTitle}</strong>
         <p>{asideDescription}</p>
       </aside>

@@ -1,9 +1,8 @@
 # STOICS EDUCATIONAL INSTITUTE AND SERVICES
 
-A public website foundation for STOICS EDUCATIONAL INSTITUTE AND SERVICES.
-Content is based on the institute-approved foundation. Public enquiry forms
-remain inactive. Admin, student, and teacher workspaces are frontend previews;
-their sample records are not real centre data and are not saved to the backend.
+A public website and centre workspace for STOICS EDUCATIONAL INSTITUTE AND
+SERVICES. Workspace access requires a verified sign-in; unauthenticated demo
+workspaces and sample business records are disabled.
 
 ## Requirements
 
@@ -31,17 +30,15 @@ Open [http://localhost:3000](http://localhost:3000).
 - `/contact` — Official contact details and inactive enquiry preview
 - `/privacy-policy` — Policy placeholder
 - `/child-safeguarding` — Policy placeholder
-- `/admin` — Centre overview with illustrative session-only dashboard data
+- `/admin` — Centre overview using authenticated centre records
 - `/admin/students`, `/admin/teachers`, `/admin/classes`
 - `/admin/attendance`, `/admin/timetable`, `/admin/fees`
 - `/admin/announcements`, `/admin/subscription`, `/admin/profile`, `/admin/settings`
-- `/student` and `/student/*` — Student workspace and StudyMate access preview
-- `/teacher` and `/teacher/*` — Teacher workspace preview
+- `/student` and `/student/*` — Authenticated student workspace
+- `/teacher` and `/teacher/*` — Authenticated teacher workspace
 - `/sign-in` — centre-specific sign-in page for this deployment
 - `/api/auth/*` — Server-side authentication BFF route handlers
 
-The public site's desktop navigation, mobile menu and footer link to the
-Admin, Teacher and Student workspace previews. These remain preview-data workspaces; backend business APIs are not connected.
 The sign-in page is centre-specific and requires the server-side `CENTRE_SLUG`
 environment setting for this deployment. The backend also requires that
 centre's configured `login_origin` to match the trusted request origin.
@@ -60,11 +57,14 @@ npm run build
 ## Architecture notes
 
 This frontend is separate from the central NestJS backend and shared Supabase
-database. The business workspaces use local illustrative records and do not
-call the business API or connect to Supabase. Workspace form changes last only
-for the current browser session. Payment entries remain unverified; the
-frontend does not process or confirm payments. Any business integration must
-call the central backend over HTTPS. The backend
+database. Authenticated workspaces call the central backend through server-side
+Route Handler proxies; the browser never connects directly to Supabase. Live
+workspace reads include roster, classes, timetable, attendance, announcements,
+fees, activities, and materials where the role is authorized. Admin actions
+are limited to operations implemented by the backend. The frontend does not
+process payments; fee records are not payment confirmations. Unsupported
+profile, settings, StudyMate, and assignment-submission features are shown as
+unavailable rather than simulated. The backend
 must derive and validate centre membership and permissions from the
 authenticated user; frontend-provided centre identifiers are never
 authorization proof. Do not place server secrets in this frontend.
@@ -75,10 +75,8 @@ HttpOnly, SameSite=Strict cookies. It returns the CSRF token to the browser for
 in-memory use and signs backend calls using the existing BFF HMAC protocol.
 Session bootstrap exposes the verified profile, centre and role to dashboard
 chrome; a role is requested only if the backend indicates that the account has
-multiple roles in this centre. Dashboard business records and actions remain
-preview data and are not connected to backend business APIs. They must not be
-exposed as authenticated or production centre-management tools until business
-service integration is complete.
+multiple roles in this centre. The browser does not choose or submit a centre
+identifier as proof of authorization.
 
 The Next.js server runtime requires `CENTRE_SLUG`, `STOICS_BACKEND_API_URL`,
 `AUTH_TRUSTED_ORIGINS`, `BFF_HMAC_KEY_ID`, `BFF_HMAC_SECRET`, and

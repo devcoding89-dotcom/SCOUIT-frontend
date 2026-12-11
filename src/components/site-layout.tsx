@@ -51,10 +51,8 @@ export function SiteLayout({ children }: { children: ReactNode }) {
               <Link href="/admissions">Admissions</Link>
               <Link href="/contact">Contact</Link>
             </div>
-            <div className="footer-link-group" aria-label="Portal previews">
-              <Link href="/admin">Admin portal preview</Link>
-              <Link href="/teacher">Teacher portal preview</Link>
-              <Link href="/student">Student portal preview</Link>
+            <div className="footer-link-group" aria-label="Centre access">
+              <Link href="/sign-in">Centre sign-in</Link>
             </div>
             <div className="footer-link-group">
               <Link href="/privacy-policy">Privacy Policy</Link>

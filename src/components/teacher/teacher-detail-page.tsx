@@ -1,39 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import {
-  AdminPageHeader,
-  AdminEmptyState,
-} from "@/components/admin/admin-ui";
+import { AdminEmptyState, AdminPageHeader } from "@/components/admin/admin-ui";
 import { useAdminPreview } from "@/components/admin/admin-preview-provider";
+import { useAuthSession } from "@/components/auth/auth-session-provider";
 import { TeacherUnavailableBanner } from "@/components/teacher/teacher-ui";
-import { compareWeekdayAndTime } from "@/lib/mock/admin-preview-data";
 
 type TeacherDetailKind = "class" | "student" | "activity" | "announcement";
-
-const demoTeacherId = "tch-001";
 
 const detailContent: Record<
   TeacherDetailKind,
   { eyebrow: string; title: string; backHref: string; backLabel: string }
 > = {
   class: {
-    eyebrow: "Assigned sample class",
+    eyebrow: "My teaching",
     title: "Class details",
     backHref: "/teacher/classes",
     backLabel: "Back to my classes",
   },
   student: {
-    eyebrow: "Assigned sample learner",
+    eyebrow: "My students",
     title: "Student overview",
     backHref: "/teacher/students",
     backLabel: "Back to my students",
   },
   activity: {
     eyebrow: "Learning activity",
-    title: "Assignment details",
+    title: "Activity details",
     backHref: "/teacher/activities",
-    backLabel: "Back to assignments",
+    backLabel: "Back to activities",
   },
   announcement: {
     eyebrow: "Centre communication",
@@ -43,23 +38,6 @@ const detailContent: Record<
   },
 };
 
-function TeacherDetailList({
-  items,
-}: {
-  items: readonly { label: string; value: string }[];
-}) {
-  return (
-    <dl className="admin-detail-list">
-      {items.map((item) => (
-        <div key={item.label}>
-          <dt>{item.label}</dt>
-          <dd>{item.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 export function TeacherDetailPage({
   kind,
   recordId,
@@ -67,13 +45,21 @@ export function TeacherDetailPage({
   kind: TeacherDetailKind;
   recordId: string;
 }) {
-  const { records, studentAttendance } = useAdminPreview();
+  const { workspace } = useAuthSession();
+  const { records, activities } = useAdminPreview();
   const detail = detailContent[kind];
-  const teacher = records.teachers.find((record) => record.id === demoTeacherId);
-  const assignedClasses = teacher
-    ? records.classes.filter((record) => record.teacher === teacher.name)
-    : [];
-  const assignedClassNames = new Set(assignedClasses.map((record) => record.name));
+  const teacher = records.teachers.find(
+    (record) => record.membershipId === workspace?.membershipId,
+  );
+  const assignedNames = new Set(
+    (teacher?.classes ?? "")
+      .split(",")
+      .map((name) => name.trim())
+      .filter(Boolean),
+  );
+  const assignedClasses = records.classes.filter(
+    (record) => record.teacher === teacher?.name || assignedNames.has(record.name),
+  );
   const classRecord =
     kind === "class"
       ? assignedClasses.find((record) => record.id === recordId)
@@ -82,157 +68,99 @@ export function TeacherDetailPage({
     kind === "student"
       ? records.students.find(
           (record) =>
-            record.id === recordId && assignedClassNames.has(record.className),
+            record.id === recordId &&
+            record.className
+              .split(",")
+              .map((name) => name.trim())
+              .some((name) => assignedClasses.some((cls) => cls.name === name)),
         )
       : undefined;
-  const studentClass = studentRecord
-    ? assignedClasses.find((record) => record.name === studentRecord.className)
-    : undefined;
+  const activity =
+    kind === "activity"
+      ? activities.find((record) => record.id === recordId)
+      : undefined;
   const announcement =
     kind === "announcement"
-      ? records.announcements.find(
-          (record) =>
-            record.id === recordId &&
-            ["All centre", "Teachers", ...assignedClassNames].includes(
-              record.audience,
-            ),
-        )
+      ? records.announcements.find((record) => record.id === recordId)
       : undefined;
-  const classStudents = classRecord
-    ? records.students.filter((record) => record.className === classRecord.name)
-    : [];
-  const classLessons = classRecord
-    ? records.timetable
-        .filter((record) => record.className === classRecord.name)
-        .sort(compareWeekdayAndTime)
-    : [];
-  const learnerAttendance = studentRecord
-    ? studentAttendance
-        .filter((record) => record.studentId === studentRecord.id)
-        .sort((a, b) => b.date.localeCompare(a.date))
-    : [];
-  const validRecord =
-    kind === "class"
-      ? classRecord
-      : kind === "student"
-        ? studentRecord
-        : kind === "announcement"
-          ? announcement
-          : undefined;
+  const title =
+    classRecord?.name ??
+    studentRecord?.name ??
+    activity?.title ??
+    announcement?.title ??
+    detail.title;
 
   return (
     <div className="admin-page">
       <AdminPageHeader
-        description="Illustrative records only. Details are shown from the sample teaching workspace and are not connected to an authenticated teacher account."
+        description="Details are limited to records returned for your verified teacher membership."
         eyebrow={detail.eyebrow}
-        title={
-          kind === "class" && classRecord
-            ? classRecord.name
-            : kind === "student" && studentRecord
-              ? studentRecord.name
-              : kind === "announcement" && announcement
-                ? announcement.title
-                : detail.title
-        }
+        title={title}
       />
       <TeacherUnavailableBanner />
-
-      {kind === "class" && classRecord ? (
-        <>
-          <section aria-label="Sample class information" className="admin-section teacher-detail-content">
-            <div className="admin-section-heading">
-              <div><p className="admin-eyebrow">Class workspace</p><h2>At a glance</h2></div>
-              <span className="admin-record-count">Sample class · not live</span>
-            </div>
-            <TeacherDetailList items={[
-              { label: "Subject", value: classRecord.subject },
-              { label: "Learning pathway", value: classRecord.pathway },
-              { label: "Sample learners", value: String(classStudents.length) },
-              { label: "Scheduled sample lessons", value: String(classLessons.length) },
-            ]} />
-          </section>
-          <section aria-label="Sample class timetable" className="admin-section">
-            <div className="admin-section-heading"><div><p className="admin-eyebrow">Weekly schedule</p><h2>Sample lessons</h2></div></div>
-            {classLessons.length ? (
-              <div className="teacher-detail-list">
-                {classLessons.map((lesson) => (
-                  <article className="teacher-detail-row" key={lesson.id}>
-                    <strong>{lesson.day} · {lesson.time}</strong>
-                    <span>{lesson.subject}</span>
-                    <span>{lesson.location}</span>
-                  </article>
-                ))}
-              </div>
-            ) : <AdminEmptyState description="No illustrative timetable entries are assigned to this class." title="No sample lessons" />}
-          </section>
-          <section aria-label="Sample class learners" className="admin-section">
-            <div className="admin-section-heading"><div><p className="admin-eyebrow">Class roster</p><h2>Sample learners</h2></div><span className="admin-record-count">{classStudents.length} demo</span></div>
-            {classStudents.length ? (
-              <div className="teacher-detail-list">
-                {classStudents.map((student) => (
-                  <Link className="teacher-detail-row teacher-detail-row-link" href={`/teacher/students/${student.id}`} key={student.id}>
-                    <strong>{student.name}</strong>
-                    <span>{student.pathway}</span>
-                    <span>{student.status}</span>
-                  </Link>
-                ))}
-              </div>
-            ) : <AdminEmptyState description="No illustrative learners are assigned to this class." title="No sample learners" />}
-          </section>
-        </>
-      ) : null}
-
-      {kind === "student" && studentRecord ? (
-        <>
-          <section aria-label="Sample student information" className="admin-section teacher-detail-content">
-            <div className="admin-section-heading"><div><p className="admin-eyebrow">Learner workspace</p><h2>At a glance</h2></div><span className="admin-record-count">Demo record · not live</span></div>
-            <TeacherDetailList items={[
-              { label: "Assigned class", value: studentRecord.className },
-              { label: "Learning pathway", value: studentRecord.pathway },
-              { label: "Sample status", value: studentRecord.status },
-              { label: "Subject teacher", value: teacher?.name ?? "Sample teacher" },
-            ]} />
-            {studentClass ? <Link className="admin-text-link" href={`/teacher/classes/${studentClass.id}`}>Open {studentClass.name} <span aria-hidden="true">→</span></Link> : null}
-          </section>
-          <section aria-label="Sample attendance history" className="admin-section">
-            <div className="admin-section-heading"><div><p className="admin-eyebrow">Participation</p><h2>Sample attendance history</h2></div><span className="admin-record-count">{learnerAttendance.length} demo record{learnerAttendance.length === 1 ? "" : "s"}</span></div>
-            {learnerAttendance.length ? (
-              <div className="teacher-detail-list">
-                {learnerAttendance.map((record) => (
-                  <article className="teacher-detail-row" key={record.id}>
-                    <strong>{record.date}</strong>
-                    <span>{record.subject}</span>
-                    <span>{record.status}</span>
-                  </article>
-                ))}
-              </div>
-            ) : <AdminEmptyState description="No sample attendance history is available for this learner." title="No attendance records" />}
-          </section>
-        </>
-      ) : null}
-
-      {kind === "announcement" && announcement ? (
-        <section aria-label="Sample announcement details" className="admin-section teacher-detail-content">
-          <div className="admin-section-heading"><div><p className="admin-eyebrow">Published {announcement.published}</p><h2>{announcement.audience}</h2></div><span className="admin-record-count">Illustrative notice</span></div>
-          <p className="teacher-announcement-message">{announcement.message}</p>
+      {classRecord ? (
+        <section className="admin-section">
+          <dl className="admin-detail-list">
+            <div><dt>Subject</dt><dd>{classRecord.subject}</dd></div>
+            <div><dt>Learning pathway</dt><dd>{classRecord.pathway}</dd></div>
+            <div><dt>Enrolled students</dt><dd>{classRecord.students}</dd></div>
+          </dl>
+          <h2>Timetable</h2>
+          {records.timetable
+            .filter((lesson) => lesson.className === classRecord.name)
+            .map((lesson) => (
+              <p key={lesson.id}>
+                {lesson.day} · {lesson.time} · {lesson.subject} · {lesson.location}
+              </p>
+            ))}
+          <h2>Class roster</h2>
+          {records.students
+            .filter((student) =>
+              student.className
+                .split(",")
+                .map((name) => name.trim())
+                .includes(classRecord.name),
+            )
+            .map((student) => (
+              <p key={student.id}>
+                <Link href={`/teacher/students/${student.id}`}>{student.name}</Link>
+                {" · "}{student.status}
+              </p>
+            ))}
         </section>
       ) : null}
-
-      {kind === "activity" || !validRecord ? (
-        <section className="admin-section teacher-detail-content">
-          <AdminEmptyState
-            description={
-              kind === "activity"
-                ? "Assignment instructions and submissions are not available in this preview."
-                : "This sample record is unavailable or is not assigned to the demo teacher."
-            }
-            title={kind === "activity" ? "Activity details unavailable" : "Record not found"}
-          />
+      {studentRecord ? (
+        <section className="admin-section">
+          <dl className="admin-detail-list">
+            <div><dt>Email</dt><dd>{studentRecord.email || "Not provided"}</dd></div>
+            <div><dt>Phone</dt><dd>{studentRecord.phone || "Not provided"}</dd></div>
+            <div><dt>Classes</dt><dd>{studentRecord.className || "Not assigned"}</dd></div>
+            <div><dt>Learning pathway</dt><dd>{studentRecord.pathway || "Not assigned"}</dd></div>
+            <div><dt>Status</dt><dd>{studentRecord.status}</dd></div>
+          </dl>
         </section>
       ) : null}
-
+      {activity ? (
+        <section className="admin-section">
+          <p>{activity.className} · Due {activity.dueDate || "not specified"}</p>
+          <p>{activity.instructions}</p>
+          <p>Submissions received: {activity.submissionCount}</p>
+        </section>
+      ) : null}
+      {announcement ? (
+        <section className="admin-section">
+          <p>{announcement.audience} · {announcement.published || announcement.status}</p>
+          <p>{announcement.message}</p>
+        </section>
+      ) : null}
+      {!teacher || (!classRecord && !studentRecord && !activity && !announcement) ? (
+        <AdminEmptyState
+          description="This record is unavailable or is not assigned to your authenticated teacher membership."
+          title={teacher ? "Record unavailable" : "Teacher profile unavailable"}
+        />
+      ) : null}
       <Link className="admin-text-link" href={detail.backHref}>
-        ← {detail.backLabel}
+        {detail.backLabel}
       </Link>
     </div>
   );

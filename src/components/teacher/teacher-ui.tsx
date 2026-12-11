@@ -11,9 +11,8 @@ export function TeacherUnavailableBanner() {
     <div className="preview-data-notice" role="note">
       <span aria-hidden="true">i</span>
       <p>
-        <strong>Demo preview only.</strong> Sample classes, learners and
-        attendance are illustrative, session-only and not connected to an
-        authenticated teacher account or the Stoics backend.
+        <strong>This feature is unavailable.</strong> Teacher profile and
+        account settings require a protected backend service.
       </p>
     </div>
   );

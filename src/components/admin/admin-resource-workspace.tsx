@@ -5,7 +5,6 @@ import type { FormEvent } from "react";
 import type { AdminSectionSlug } from "@/content/admin-sections";
 import {
   adminPreviewDefinitions,
-  type AdminPreviewField,
   type AdminPreviewRecord,
 } from "@/lib/mock/admin-preview-data";
 import { useAdminPreview } from "@/components/admin/admin-preview-provider";
@@ -15,7 +14,6 @@ type DialogState =
   | { kind: "create" }
   | { kind: "edit"; record: AdminPreviewRecord }
   | { kind: "details"; record: AdminPreviewRecord }
-  | { kind: "payment" }
   | null;
 
 const sectionCopy: Record<
@@ -47,7 +45,7 @@ const sectionCopy: Record<
     eyebrow: "Daily operations",
     title: "Attendance management",
     description:
-      "Review class attendance records and capture a session for local preview.",
+      "Review attendance sessions recorded by teachers. Administrator attendance entry is not yet available.",
     addLabel: "Record attendance",
   },
   timetable: {
@@ -73,16 +71,6 @@ const sectionCopy: Record<
   },
 };
 
-const paymentFields: readonly AdminPreviewField[] = [
-  { name: "student", label: "Student name", required: true },
-  { name: "amount", label: "Amount received (NGN)", type: "number", required: true },
-  { name: "paymentReference", label: "Reference or receipt note", required: true },
-];
-
-function createRecordId() {
-  return `demo-${globalThis.crypto.randomUUID()}`;
-}
-
 function formatCell(key: string, value: string) {
   if (key === "amount" && value && !Number.isNaN(Number(value))) {
     return new Intl.NumberFormat("en-NG", {
@@ -107,21 +95,17 @@ function RecordDialog({
   const { addRecord, updateRecord } = useAdminPreview();
   const { records } = useAdminPreview();
   const [formError, setFormError] = useState("");
-  const isPayment = state.kind === "payment";
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const isEditing = state.kind === "edit";
   const isDetails = state.kind === "details";
   const currentRecord =
     state.kind === "edit" || state.kind === "details" ? state.record : null;
-  const fields = isPayment
-    ? paymentFields
-    : adminPreviewDefinitions[section].fields;
+  const fields = adminPreviewDefinitions[section].fields;
   const title = isDetails
     ? "Record details"
-    : isPayment
-      ? "Record payment for review"
-      : isEditing
-        ? `Edit ${sectionCopy[section].title.toLowerCase()}`
-        : sectionCopy[section].addLabel;
+    : isEditing
+      ? `Edit ${sectionCopy[section].title.toLowerCase()}`
+      : sectionCopy[section].addLabel;
   const classOptions = useMemo(
     () =>
       section === "classes"
@@ -135,7 +119,7 @@ function RecordDialog({
     if (element && !element.open) element.showModal();
   }, []);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const fields = Object.fromEntries(
@@ -146,7 +130,7 @@ function RecordDialog({
       ...fields,
     };
 
-    const relevantRecords = isPayment ? records.fees : records[section];
+    const relevantRecords = records[section];
     const identityField =
       section === "classes" ? "name" : section === "students" || section === "teachers" ? "name" : null;
     if (
@@ -158,7 +142,7 @@ function RecordDialog({
             fields[identityField]?.toLocaleLowerCase(),
       )
     ) {
-      setFormError(`A ${section === "classes" ? "class" : section.slice(0, -1)} with this name already exists in the preview.`);
+      setFormError(`A ${section === "classes" ? "class" : section.slice(0, -1)} with this name already exists.`);
       return;
     }
     if (
@@ -169,10 +153,10 @@ function RecordDialog({
           record.email?.toLocaleLowerCase() === fields.email?.toLocaleLowerCase(),
       )
     ) {
-      setFormError("A preview record already uses this email address.");
+      setFormError("A centre record already uses this email address.");
       return;
     }
-    if (fields.amount && (!Number.isInteger(Number(fields.amount)) || Number(fields.amount) <= 0)) {
+    if (section === "fees" && fields.amount && (!Number.isInteger(Number(fields.amount)) || Number(fields.amount) <= 0)) {
       setFormError("Enter an amount greater than zero using whole NGN.");
       return;
     }
@@ -186,7 +170,7 @@ function RecordDialog({
       const present = Number(fields.present);
       const absent = Number(fields.absent);
       if (!attendanceClass || enrolledStudents === 0) {
-        setFormError("Choose a class with demo students before recording attendance.");
+        setFormError("Choose a class with enrolled students before recording attendance.");
         return;
       }
       if (
@@ -196,7 +180,7 @@ function RecordDialog({
         absent < 0 ||
         present + absent !== enrolledStudents
       ) {
-        setFormError(`Present and absent counts must total the ${enrolledStudents} demo students assigned to ${fields.className}.`);
+        setFormError(`Present and absent counts must total the ${enrolledStudents} students assigned to ${fields.className}.`);
         return;
       }
     }
@@ -205,7 +189,7 @@ function RecordDialog({
         (record) => record.name === fields.className,
       );
       if (!scheduledClass) {
-        setFormError("Choose an existing preview class for this session.");
+        setFormError("Choose an existing class for this session.");
         return;
       }
       if (
@@ -232,22 +216,21 @@ function RecordDialog({
     }
     setFormError("");
 
-    if (isPayment) {
-      nextRecord.feeItem = "Payment recorded in local preview";
-      nextRecord.dueDate = "Not applicable";
-      nextRecord.status = "Needs verification";
-    } else if (section === "announcements") {
-      nextRecord.status = "Draft (local)";
-    } else if (section === "attendance") {
-      nextRecord.status = "Recorded locally";
+    setIsSubmitting(true);
+    try {
+      if (isEditing && currentRecord) {
+        await updateRecord(section, { ...currentRecord, ...nextRecord });
+      } else {
+        await addRecord(section, nextRecord);
+      }
+      close();
+    } catch (caught) {
+      setFormError(
+        caught instanceof Error ? caught.message : "Could not save this record.",
+      );
+    } finally {
+      setIsSubmitting(false);
     }
-
-    if (isEditing && currentRecord) {
-      updateRecord(section, { ...currentRecord, ...nextRecord });
-    } else {
-      addRecord(section, { ...nextRecord, id: createRecordId() });
-    }
-    close();
   }
 
   return (
@@ -260,7 +243,7 @@ function RecordDialog({
       >
         <div className="preview-dialog-heading">
           <div>
-            <p className="admin-eyebrow">Session-only preview</p>
+            <p className="admin-eyebrow">Centre record</p>
             <h2 id="preview-dialog-title">{title}</h2>
           </div>
           <button
@@ -300,19 +283,13 @@ function RecordDialog({
                       ))}
                   </ul>
                 ) : (
-                  <p>No students are assigned in this local preview.</p>
+                  <p>No students are assigned to this class.</p>
                 )}
               </section>
             ) : null}
           </>
         ) : (
           <form className="preview-form" onSubmit={handleSubmit}>
-            {isPayment ? (
-              <p className="preview-form-note">
-                This only creates a local “Needs verification” entry. It does
-                not confirm or process a payment.
-              </p>
-            ) : null}
             {fields.map((field) => {
               const value = currentRecord?.[field.name] ?? "";
               let options = field.options;
@@ -380,15 +357,12 @@ function RecordDialog({
                 className="admin-button admin-button-secondary"
                 onClick={close}
                 type="button"
+                disabled={isSubmitting}
               >
                 Cancel
               </button>
-              <button className="admin-button" type="submit">
-                {isPayment
-                  ? "Save as needs verification"
-                  : isEditing
-                    ? "Save preview changes"
-                    : "Add to this preview"}
+              <button className="admin-button" disabled={isSubmitting} type="submit">
+                {isSubmitting ? "Saving…" : isEditing ? "Save changes" : "Create record"}
               </button>
             </div>
           </form>
@@ -407,6 +381,7 @@ export function AdminResourceWorkspace({
   const [statusFilter, setStatusFilter] = useState("all");
   const [dialog, setDialog] = useState<DialogState>(null);
   const [notice, setNotice] = useState("");
+  const [actionError, setActionError] = useState("");
   const definition = adminPreviewDefinitions[section];
   const copy = sectionCopy[section];
   const sourceRecords = records[section];
@@ -430,65 +405,61 @@ export function AdminResourceWorkspace({
     { present: 0, absent: 0 },
   );
   const needsVerificationTotal = records.fees
-    .filter((record) => record.status === "Needs verification")
+    .filter((record) => record.status.toLowerCase() === "needs_verification")
     .reduce((total, record) => total + Number(record.amount || 0), 0);
   const outstandingTotal = records.fees
-    .filter((record) => record.status === "Outstanding")
+    .filter((record) => record.status.toLowerCase() === "outstanding")
     .reduce((total, record) => total + Number(record.amount || 0), 0);
+  const canEdit = ["students", "teachers", "classes"].includes(section);
+  const canRemove = ["students", "teachers", "classes", "timetable"].includes(section);
+  const canCreate = section !== "attendance";
 
   function openCreate() {
     setDialog({ kind: "create" });
   }
 
-  function deleteRecord(record: AdminPreviewRecord) {
-    if (!window.confirm(`Remove "${record.name ?? record.title ?? "this record"}" from this local preview?`)) {
+  async function deleteRecord(record: AdminPreviewRecord) {
+    if (!window.confirm(`Remove "${record.name ?? record.title ?? "this record"}" from this centre?`)) {
       return;
     }
-    removeRecord(section, record.id);
-    setNotice("The record was removed from this session-only preview.");
+    setActionError("");
+    try {
+      await removeRecord(section, record.id);
+      setNotice("Record removed.");
+    } catch (caught) {
+      setActionError(
+        caught instanceof Error ? caught.message : "Could not remove this record.",
+      );
+    }
   }
 
   return (
     <div className="admin-page">
       <AdminPageHeader
-        action={
-          section === "fees" ? (
-            <div className="preview-header-actions">
-              <button className="admin-button admin-button-secondary" onClick={openCreate} type="button">
-                Add fee record
-              </button>
-              <button
-                className="admin-button"
-                onClick={() => setDialog({ kind: "payment" })}
-                type="button"
-              >
-                Record payment
-              </button>
-            </div>
-          ) : (
+        action={canCreate ? (
             <button className="admin-button" onClick={openCreate} type="button">
               <span aria-hidden="true">＋</span> {copy.addLabel}
             </button>
-          )
-        }
+          ) : undefined}
         description={copy.description}
         eyebrow={copy.eyebrow}
         title={copy.title}
       />
 
+      {section === "attendance" ? (
       <div className="preview-data-notice" role="status">
         <span aria-hidden="true">i</span>
         <p>
-          <strong>Local demo data.</strong> Sample records are illustrative.
-          Changes last only for this browser session and are not sent to or
-          saved by the Stoics backend.
+          <strong>Live centre records.</strong> This page displays attendance
+          returned by the backend. Recording attendance is currently available
+          in the teacher workspace.
         </p>
       </div>
+      ) : null}
       {section === "fees" ? (
         <div className="preview-payment-warning" role="note">
-          Payment records remain <strong>Needs verification</strong> until a
-          real backend confirms them. This preview cannot verify or process
-          payments.
+          Fee records can be created, but payment processing and verification
+          are not yet supported.
         </div>
       ) : null}
       {notice ? (
@@ -496,19 +467,24 @@ export function AdminResourceWorkspace({
           {notice}
         </p>
       ) : null}
+      {actionError ? (
+        <p aria-live="assertive" className="preview-form-error" role="alert">
+          {actionError}
+        </p>
+      ) : null}
 
       {section === "attendance" ? (
-        <section aria-label="Attendance statistics from sample records" className="preview-summary-grid">
-          <article><span>Present in sample records</span><strong>{attendanceTotals.present}</strong></article>
-          <article><span>Absent in sample records</span><strong>{attendanceTotals.absent}</strong></article>
-          <article><span>Sessions captured locally</span><strong>{records.attendance.length}</strong></article>
+        <section aria-label="Attendance statistics" className="preview-summary-grid">
+          <article><span>Present</span><strong>{attendanceTotals.present}</strong></article>
+          <article><span>Absent</span><strong>{attendanceTotals.absent}</strong></article>
+          <article><span>Sessions</span><strong>{records.attendance.length}</strong></article>
         </section>
       ) : null}
       {section === "fees" ? (
-        <section aria-label="Fee record summary from sample data" className="preview-summary-grid">
-          <article><span>Outstanding sample fees</span><strong>{formatCell("amount", String(outstandingTotal))}</strong></article>
+        <section aria-label="Fee record summary" className="preview-summary-grid">
+          <article><span>Outstanding fees</span><strong>{formatCell("amount", String(outstandingTotal))}</strong></article>
           <article><span>Awaiting verification</span><strong>{formatCell("amount", String(needsVerificationTotal))}</strong></article>
-          <article><span>Fee records in preview</span><strong>{records.fees.length}</strong></article>
+          <article><span>Fee records</span><strong>{records.fees.length}</strong></article>
         </section>
       ) : null}
 
@@ -578,22 +554,26 @@ export function AdminResourceWorkspace({
                       >
                         View
                       </button>
-                      <button
-                        aria-label={`Edit ${record.name ?? record.title ?? "record"}`}
-                        className="preview-row-action"
-                        onClick={() => setDialog({ kind: "edit", record })}
-                        type="button"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        aria-label={`Remove ${record.name ?? record.title ?? "record"}`}
-                        className="preview-row-action is-danger"
-                        onClick={() => deleteRecord(record)}
-                        type="button"
-                      >
-                        Remove
-                      </button>
+                      {canEdit ? (
+                        <button
+                          aria-label={`Edit ${record.name ?? record.title ?? "record"}`}
+                          className="preview-row-action"
+                          onClick={() => setDialog({ kind: "edit", record })}
+                          type="button"
+                        >
+                          Edit
+                        </button>
+                      ) : null}
+                      {canRemove ? (
+                        <button
+                          aria-label={`Remove ${record.name ?? record.title ?? "record"}`}
+                          className="preview-row-action is-danger"
+                          onClick={() => deleteRecord(record)}
+                          type="button"
+                        >
+                          Remove
+                        </button>
+                      ) : null}
                     </td>
                   </tr>
                 ))}
@@ -607,9 +587,11 @@ export function AdminResourceWorkspace({
             <p>
               {query || statusFilter !== "all"
                 ? "Try another search or clear the status filter."
-                : "Add a preview record to explore this workspace. It will not be sent to the backend."}
+                : canCreate
+                  ? "No records are available. Create a record to add it to this centre."
+                  : "No records are available for this centre."}
             </p>
-            {!query && statusFilter === "all" ? (
+            {!query && statusFilter === "all" && canCreate ? (
               <button className="admin-button" onClick={openCreate} type="button">
                 {copy.addLabel}
               </button>
@@ -617,13 +599,6 @@ export function AdminResourceWorkspace({
           </div>
         )}
       </section>
-      <p className="preview-workflow-note">
-        {section === "announcements"
-          ? "Announcements created here are drafts for interface review only; they are not published to students or teachers."
-          : section === "attendance"
-            ? "Attendance entries are local previews and are not official attendance submissions."
-            : "This workspace is a frontend preview until authenticated backend services are connected."}
-      </p>
       {dialog ? (
         <RecordDialog
           close={() => setDialog(null)}

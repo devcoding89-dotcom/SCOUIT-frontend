@@ -16,7 +16,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <RoleAccessBoundary
       role="centre_admin"
-      allowPreview={process.env.NODE_ENV === "development"}
+      allowPreview={false}
     >
       <AdminShell>{children}</AdminShell>
     </RoleAccessBoundary>

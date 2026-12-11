@@ -13,8 +13,8 @@ export function PreviewDataTable({
     return (
       <div className="admin-empty-state">
         <span aria-hidden="true" className="admin-empty-symbol">—</span>
-        <h2>No sample records to show</h2>
-        <p>There are no matching illustrative records in this browser preview.</p>
+        <h2>No records to show</h2>
+        <p>No matching centre records were returned.</p>
       </div>
     );
   }

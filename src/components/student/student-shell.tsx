@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { studentSections } from "@/content/student-sections";
-import { WorkspacePreviews } from "@/components/dashboard/workspace-previews";
 import { AuthSessionBadge } from "@/components/auth/auth-session-provider";
 
 const navigationItems = [
@@ -103,7 +102,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
           <span aria-hidden="true">S</span>
           <div>
             <strong>Student access</strong>
-            <small>Preview · not connected</small>
+            <small>Centre workspace</small>
           </div>
         </div>
       </aside>
@@ -138,7 +137,6 @@ export function StudentShell({ children }: { children: ReactNode }) {
           <div className="student-preview-badge">
             <AuthSessionBadge />
           </div>
-          <WorkspacePreviews />
         </header>
 
         <div
@@ -158,7 +156,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
         </main>
         <footer className="student-footer">
           <span>STOICS Educational Institute and Services</span>
-          <span>Student workspace · Preview only</span>
+          <span>Student workspace · Centre records</span>
         </footer>
       </div>
     </div>

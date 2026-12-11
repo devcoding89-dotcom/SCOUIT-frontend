@@ -1,106 +1,78 @@
 "use client";
 
 import Link from "next/link";
-import { DashboardWelcome } from "@/components/admin/admin-ui";
+import { AdminEmptyState } from "@/components/admin/admin-ui";
 import { useAdminPreview } from "@/components/admin/admin-preview-provider";
-import { compareWeekdayAndTime } from "@/lib/mock/admin-preview-data";
-
-const demoTeacherId = "tch-001";
+import { useAuthSession } from "@/components/auth/auth-session-provider";
 
 export function TeacherOverview() {
-  const { records } = useAdminPreview();
-  const teacher = records.teachers.find((record) => record.id === demoTeacherId);
-  const assignedClasses = teacher
-    ? records.classes.filter((record) => record.teacher === teacher.name)
-    : [];
-  const classNames = new Set(assignedClasses.map((record) => record.name));
-  const students = records.students.filter((record) => classNames.has(record.className));
-  const lessons = records.timetable
-    .filter((record) => record.teacher === teacher?.name)
-    .sort(compareWeekdayAndTime);
-  const attendanceRecords = records.attendance.filter((record) => classNames.has(record.className));
-  const totalLearners = students.length;
-  const nextLesson = lessons[0];
-  const announcements = records.announcements.filter((record) =>
-    ["All centre", "Teachers", ...classNames].includes(record.audience),
+  const { workspace } = useAuthSession();
+  const { records, liveLoading } = useAdminPreview();
+  const teacher = records.teachers.find(
+    (record) => record.membershipId === workspace?.membershipId,
   );
+  const assignedClassNames = new Set(
+    (teacher?.classes ?? "")
+      .split(",")
+      .map((name) => name.trim())
+      .filter(Boolean),
+  );
+  const classes = teacher
+    ? records.classes.filter((record) =>
+        record.teacher === teacher.name ||
+        assignedClassNames.has(record.name),
+      )
+    : [];
+  const classNames = new Set(classes.map((record) => record.name));
+  const timetable = records.timetable.filter((record) =>
+    classNames.has(record.className),
+  );
+  const attendance = records.attendance.filter((record) =>
+    classNames.has(record.className),
+  );
+
+  if (!teacher && !liveLoading) {
+    return (
+      <div className="admin-page">
+        <h1>Teacher workspace</h1>
+        <AdminEmptyState
+          description="Ask your centre administrator to link your active membership to a teacher record."
+          title="Teacher profile unavailable"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="admin-page">
-      <DashboardWelcome
-        asideDescription={
-          teacher
-            ? `${teacher.name} · ${teacher.specialism} · ${assignedClasses.length} assigned sample class${assignedClasses.length === 1 ? "" : "es"}`
-            : "The illustrative teacher record is not available in this preview."
-        }
-        asideTitle="A focused teaching day"
-        eyebrow="Teacher workspace · demo preview"
-        links={[
-          { href: "/teacher/attendance", label: "Take sample attendance" },
-          { href: "/teacher/timetable", label: "View timetable" },
-        ]}
-        role="teacher"
-        title={teacher ? `Welcome, ${teacher.name.split(" ")[0]}.` : "Teacher preview"}
-        description="Review sample classes, learners and teaching schedules. These records are illustrative and are not tied to an authenticated teacher account."
-      />
-      <div className="preview-data-notice" role="note">
-        <span aria-hidden="true">i</span>
-        <p><strong>Illustrative demo data.</strong> Changes stay in this browser session and are not sent to or saved by the Stoics backend.</p>
-      </div>
-
-      <section aria-label="Sample teaching statistics" className="admin-stat-grid">
-        {[
-          ["Assigned sample classes", String(assignedClasses.length)],
-          ["Sample learners", String(totalLearners)],
-          ["Lessons in sample timetable", String(lessons.length)],
-          ["Sample attendance records", String(attendanceRecords.length)],
-        ].map(([label, value]) => (
-          <article aria-label={`${label}: ${value}`} className="admin-stat-card" key={label}>
-            <span className="admin-stat-value">{value}</span>
-            <span className="admin-stat-label">{label}</span>
-            <span className="admin-stat-note">Illustrative sample only</span>
-          </article>
-        ))}
+      <h1>Welcome{workspace?.profile.displayName
+        ? `, ${workspace.profile.displayName.split(" ")[0]}`
+        : ""}.</h1>
+      <p>{workspace?.centre.name} · Teacher workspace</p>
+      <section aria-label="Your teaching summary" className="admin-stat-grid">
+        <article className="admin-stat-card"><span className="admin-stat-value">{classes.length}</span><span className="admin-stat-label">Your classes</span></article>
+        <article className="admin-stat-card"><span className="admin-stat-value">{attendance.length}</span><span className="admin-stat-label">Attendance sessions</span></article>
+        <article className="admin-stat-card"><span className="admin-stat-value">{timetable.length}</span><span className="admin-stat-label">Timetable entries</span></article>
       </section>
-
-      <section className="admin-overview-bottom teacher-overview-panels">
+      <section className="admin-overview-bottom">
         <article className="admin-note-panel">
-          <p className="admin-eyebrow">Sample upcoming lessons</p>
-          <h2>{nextLesson?.subject ?? "No sample lessons available"}</h2>
-          <p>{nextLesson ? `${nextLesson.day} · ${nextLesson.time} · ${nextLesson.className} · ${nextLesson.location}` : "Sample timetable entries will appear here when available."}</p>
-          <Link className="admin-text-link" href="/teacher/timetable">Open sample timetable <span aria-hidden="true">→</span></Link>
-        </article>
-        <article className="admin-note-panel admin-note-panel-dark">
-          <p className="admin-eyebrow">Centre announcements</p>
-          <h2>{announcements.length} sample update{announcements.length === 1 ? "" : "s"}</h2>
-          <p>These illustrative notices are not authorized account-specific communications.</p>
-          <Link className="admin-text-link" href="/teacher/announcements">Read sample announcements <span aria-hidden="true">→</span></Link>
-        </article>
-      </section>
-
-      <section className="admin-section">
-        <div className="admin-section-heading">
-          <div><p className="admin-eyebrow">Your teaching tools</p><h2>Quick navigation</h2></div>
-          <span className="admin-record-count">Demo workspace</span>
-        </div>
-        <div className="admin-module-grid">
-          {[
-            ["classes", "My classes"],
-            ["students", "My students"],
-            ["attendance", "Attendance"],
-            ["timetable", "Timetable"],
-            ["activities", "Assignments & activities"],
-            ["announcements", "Announcements"],
-          ].map(([slug, label], index) => (
-            <Link className="admin-module-card" href={`/teacher/${slug}`} key={slug}>
-              <span className="admin-module-index">{String(index + 1).padStart(2, "0")}</span>
-              <span className="admin-module-copy"><strong>{label}</strong><span>Open demo workspace</span></span>
-              <span aria-hidden="true" className="admin-module-arrow">→</span>
-            </Link>
+          <p className="admin-eyebrow">Your classes</p>
+          {classes.slice(0, 5).map((classRecord) => (
+            <p key={classRecord.id}>{classRecord.name} · {classRecord.subject}</p>
           ))}
-          <Link className="admin-module-card" href="/teacher/profile"><span className="admin-module-index">07</span><span className="admin-module-copy"><strong>My profile</strong><span>View teacher preview</span></span><span aria-hidden="true" className="admin-module-arrow">→</span></Link>
-          <Link className="admin-module-card" href="/teacher/settings"><span className="admin-module-index">08</span><span className="admin-module-copy"><strong>Settings</strong><span>Manage local preferences</span></span><span aria-hidden="true" className="admin-module-arrow">→</span></Link>
-        </div>
+          {!classes.length ? <p>No classes are currently assigned.</p> : null}
+          <Link className="admin-text-link" href="/teacher/classes">Manage classes</Link>
+        </article>
+        <article className="admin-note-panel">
+          <p className="admin-eyebrow">Upcoming timetable</p>
+          {timetable.slice(0, 4).map((lesson) => (
+            <p key={lesson.id}>
+              {lesson.day} · {lesson.time} · {lesson.className} · {lesson.subject}
+            </p>
+          ))}
+          {!timetable.length ? <p>No timetable entries are available.</p> : null}
+          <Link className="admin-text-link" href="/teacher/timetable">Open timetable</Link>
+        </article>
       </section>
     </div>
   );

@@ -61,12 +61,6 @@ export function MobileNav() {
           <Link href="/admissions" onClick={() => setOpen(false)}>Admissions</Link>
           <Link href="/contact" onClick={() => setOpen(false)}>Contact</Link>
           <Link href="/sign-in" onClick={() => setOpen(false)}>Centre sign-in</Link>
-          <div className="mobile-nav-portals">
-            <span>Portal previews</span>
-            <Link href="/admin" onClick={() => setOpen(false)}>Admin portal</Link>
-            <Link href="/teacher" onClick={() => setOpen(false)}>Teacher portal</Link>
-            <Link href="/student" onClick={() => setOpen(false)}>Student portal</Link>
-          </div>
           <Link className="mobile-nav-cta" href="/admissions" onClick={() => setOpen(false)}>
             Enquire now
           </Link>

@@ -11,9 +11,8 @@ export function StudentUnavailableBanner() {
     <div className="preview-data-notice" role="note">
       <span aria-hidden="true">i</span>
       <p>
-        <strong>Demo preview only.</strong> Sample content is illustrative,
-        session-only and not tied to an authenticated student account or the
-        Stoics backend.
+        <strong>This feature is unavailable.</strong> Student preferences and
+        additional services require protected backend support.
       </p>
     </div>
   );

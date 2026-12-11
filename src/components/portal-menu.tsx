@@ -38,13 +38,9 @@ export function PortalMenu() {
       <div className="public-portal-panel">
         <p>Centre access</p>
         <Link href="/sign-in">Sign in to this centre</Link>
-        <p>Workspace previews</p>
-        <Link href="/admin">Admin portal</Link>
-        <Link href="/teacher">Teacher portal</Link>
-        <Link href="/student">Student portal</Link>
         <small>
-          Preview workspaces contain sample data; sign-in verifies your centre
-          membership and role.
+          After sign-in, access is limited to the centre workspace authorized
+          for your account.
         </small>
       </div>
     </details>

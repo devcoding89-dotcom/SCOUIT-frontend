@@ -8,12 +8,10 @@ import {
   useMemo,
   useState,
 } from "react";
-import type { Dispatch, ReactNode, SetStateAction } from "react";
+import type { ReactNode } from "react";
 import type { AdminSectionSlug } from "@/content/admin-sections";
 import { useAuthSession } from "@/components/auth/auth-session-provider";
 import {
-  initialAdminPreviewData,
-  initialStudentAttendancePreview,
   type AdminPreviewRecord,
 } from "@/lib/mock/admin-preview-data";
 
@@ -25,19 +23,26 @@ type AdminPreviewContextValue = {
   isLiveMode: boolean;
   liveLoading: boolean;
   liveError: string | null;
+  activities: AdminPreviewRecord[];
+  materials: AdminPreviewRecord[];
   refreshLiveRecords: () => void;
-  studentReadAnnouncementIds: string[];
-  studentSavedResourceIds: string[];
-  studentReviewedActivityIds: string[];
-  teacherReadAnnouncementIds: string[];
-  addStudentAttendance: (record: AdminPreviewRecord) => void;
-  addRecord: (section: AdminSectionSlug, record: AdminPreviewRecord) => void;
-  updateRecord: (section: AdminSectionSlug, record: AdminPreviewRecord) => void;
-  removeRecord: (section: AdminSectionSlug, recordId: string) => void;
-  toggleStudentAnnouncementRead: (id: string) => void;
-  toggleStudentResourceSaved: (id: string) => void;
-  toggleStudentActivityReviewed: (id: string) => void;
-  toggleTeacherAnnouncementRead: (id: string) => void;
+  submitAttendance: (
+    classId: string,
+    lessonDate: string,
+    entries: { studentId: string; status: string }[],
+  ) => Promise<void>;
+  addRecord: (
+    section: AdminSectionSlug,
+    record: AdminPreviewRecord,
+  ) => Promise<void>;
+  updateRecord: (
+    section: AdminSectionSlug,
+    record: AdminPreviewRecord,
+  ) => Promise<void>;
+  removeRecord: (
+    section: AdminSectionSlug,
+    recordId: string,
+  ) => Promise<void>;
 };
 
 const AdminPreviewContext = createContext<AdminPreviewContextValue | null>(null);
@@ -51,37 +56,7 @@ const emptyLiveRecords: PreviewRecords = {
   announcements: [],
   fees: [],
 };
-
-function synchronizeRelationships(records: PreviewRecords): PreviewRecords {
-  const classes: AdminPreviewRecord[] = records.classes.map((classRecord) => ({
-    ...classRecord,
-    students: String(
-      records.students.filter(
-        (student) => student.className === classRecord.name,
-      ).length,
-    ),
-  }));
-  const teachers = records.teachers.map((teacher) => ({
-    ...teacher,
-    classes: classes
-      .filter((classRecord) => classRecord.teacher === teacher.name)
-      .map((classRecord) => classRecord.name)
-      .join(", "),
-  }));
-
-  return { ...records, classes, teachers };
-}
-
-function toggleId(
-  setIds: Dispatch<SetStateAction<string[]>>,
-  id: string,
-) {
-  setIds((current) =>
-    current.includes(id)
-      ? current.filter((item) => item !== id)
-      : [...current, id],
-  );
-}
+const emptyStudentAttendance: AdminPreviewRecord[] = [];
 
 async function fetchBffJson(
   path: string,
@@ -116,24 +91,15 @@ export function AdminPreviewProvider({ children }: { children: ReactNode }) {
   const { status, workspace, getCsrfToken } = useAuthSession();
   const isLiveMode = status === "authenticated" && workspace !== null;
 
-  const [previewRecords, setPreviewRecords] = useState<PreviewRecords>(() =>
-    synchronizeRelationships(initialAdminPreviewData),
-  );
   const [liveRecords, setLiveRecords] = useState<PreviewRecords>(emptyLiveRecords);
+  const [activities, setActivities] = useState<AdminPreviewRecord[]>([]);
+  const [materials, setMaterials] = useState<AdminPreviewRecord[]>([]);
   const [liveStudentAttendance, setLiveStudentAttendance] = useState<
     AdminPreviewRecord[]
   >([]);
-  const [previewStudentAttendance, setPreviewStudentAttendance] = useState(
-    initialStudentAttendancePreview,
-  );
   const [liveLoading, setLiveLoading] = useState(false);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
-
-  const [studentReadAnnouncementIds, setStudentReadAnnouncementIds] = useState<string[]>([]);
-  const [studentSavedResourceIds, setStudentSavedResourceIds] = useState<string[]>([]);
-  const [studentReviewedActivityIds, setStudentReviewedActivityIds] = useState<string[]>([]);
-  const [teacherReadAnnouncementIds, setTeacherReadAnnouncementIds] = useState<string[]>([]);
 
   const refreshLiveRecords = useCallback(() => {
     setReloadNonce((n) => n + 1);
@@ -154,31 +120,37 @@ export function AdminPreviewProvider({ children }: { children: ReactNode }) {
         attendanceRes,
         announcementsRes,
         feesRes,
+        activitiesRes,
+        materialsRes,
       ] = await Promise.all([
         role === "centre_admin" || role === "teacher" || role === "student"
-          ? fetchBffJson("/api/centre/students", csrf).catch(() => ({ students: [] }))
+          ? fetchBffJson("/api/centre/students", csrf)
           : Promise.resolve({ students: [] }),
-        role === "centre_admin"
-          ? fetchBffJson("/api/centre/teachers", csrf).catch(() => ({ teachers: [] }))
+        role === "centre_admin" || role === "teacher"
+          ? fetchBffJson("/api/centre/teachers", csrf)
           : Promise.resolve({ teachers: [] }),
         role === "centre_admin" || role === "teacher" || role === "student"
-          ? fetchBffJson("/api/centre/classes", csrf).catch(() => ({ classes: [] }))
+          ? fetchBffJson("/api/centre/classes", csrf)
           : Promise.resolve({ classes: [] }),
         role === "centre_admin" || role === "teacher" || role === "student"
-          ? fetchBffJson("/api/centre/timetable", csrf).catch(() => ({ sessions: [] }))
+          ? fetchBffJson("/api/centre/timetable", csrf)
           : Promise.resolve({ sessions: [] }),
         role === "centre_admin" || role === "teacher" || role === "student"
-          ? fetchBffJson("/api/centre/attendance", csrf).catch(() => ({
+          ? fetchBffJson("/api/centre/attendance", csrf)
+          : Promise.resolve({
               sessions: [],
               studentEntries: [],
-            }))
-          : Promise.resolve({ sessions: [], studentEntries: [] }),
-        fetchBffJson("/api/centre/announcements", csrf).catch(() => ({
-          announcements: [],
-        })),
+            }),
+        fetchBffJson("/api/centre/announcements", csrf),
         role === "centre_admin" || role === "student"
-          ? fetchBffJson("/api/centre/fees", csrf).catch(() => ({ fees: [] }))
+          ? fetchBffJson("/api/centre/fees", csrf)
           : Promise.resolve({ fees: [] }),
+        role === "centre_admin" || role === "teacher" || role === "student"
+          ? fetchBffJson("/api/centre/activities", csrf)
+          : Promise.resolve({ activities: [] }),
+        role === "centre_admin" || role === "teacher" || role === "student"
+          ? fetchBffJson("/api/centre/materials", csrf)
+          : Promise.resolve({ materials: [] }),
       ]);
 
       if (cancelled) return;
@@ -207,10 +179,17 @@ export function AdminPreviewProvider({ children }: { children: ReactNode }) {
       const rawFees = Array.isArray(feesRes.fees)
         ? (feesRes.fees as Array<Record<string, unknown>>)
         : [];
+      const rawActivities = Array.isArray(activitiesRes.activities)
+        ? (activitiesRes.activities as Array<Record<string, unknown>>)
+        : [];
+      const rawMaterials = Array.isArray(materialsRes.materials)
+        ? (materialsRes.materials as Array<Record<string, unknown>>)
+        : [];
 
       const next: PreviewRecords = {
         students: rawStudents.map((s) => ({
           id: String(s.id ?? ""),
+          membershipId: String(s.membershipId ?? ""),
           name: String(s.fullName ?? ""),
           email: String(s.email ?? ""),
           phone: String(s.phone ?? ""),
@@ -222,6 +201,7 @@ export function AdminPreviewProvider({ children }: { children: ReactNode }) {
         })),
         teachers: rawTeachers.map((t) => ({
           id: String(t.id ?? ""),
+          membershipId: String(t.membershipId ?? ""),
           name: String(t.fullName ?? ""),
           email: String(t.email ?? ""),
           phone: String(t.phone ?? ""),
@@ -275,6 +255,36 @@ export function AdminPreviewProvider({ children }: { children: ReactNode }) {
       };
 
       setLiveRecords(next);
+      setActivities(
+        rawActivities.map((activity) => {
+          const submission =
+            typeof activity.mySubmission === "object" &&
+            activity.mySubmission !== null
+              ? (activity.mySubmission as Record<string, unknown>)
+              : null;
+          return {
+            id: String(activity.id ?? ""),
+            classId: String(activity.classId ?? ""),
+            className: String(activity.className ?? ""),
+            title: String(activity.title ?? ""),
+            instructions: String(activity.instructions ?? ""),
+            dueDate: String(activity.dueDate ?? ""),
+            submissionCount: String(activity.submissionCount ?? 0),
+            submissionStatus: String(submission?.status ?? "not_submitted"),
+          };
+        }),
+      );
+      setMaterials(
+        rawMaterials.map((material) => ({
+          id: String(material.id ?? ""),
+          classId: String(material.class_id ?? ""),
+          subject: String(material.subject ?? ""),
+          title: String(material.title ?? ""),
+          kind: String(material.kind ?? ""),
+          description: String(material.description ?? ""),
+          contentExcerpt: String(material.content_excerpt ?? ""),
+        })),
+      );
       setLiveStudentAttendance(
         rawStudentEntries.map((entry, index) => ({
           id: String(entry.sessionId ?? index),
@@ -313,29 +323,25 @@ export function AdminPreviewProvider({ children }: { children: ReactNode }) {
     };
   }, [getCsrfToken, isLiveMode, reloadNonce, workspace]);
 
-  const mutateLive = useCallback(
-    async (
-      action: () => Promise<unknown>,
-    ) => {
-      try {
-        setLiveError(null);
-        await action();
-        setReloadNonce((n) => n + 1);
-      } catch (caught) {
-        setLiveError(
-          caught instanceof Error
-            ? caught.message
-            : "Could not save centre record.",
-        );
-      }
-    },
-    [],
-  );
+  const mutateLive = useCallback(async (action: () => Promise<unknown>) => {
+    try {
+      setLiveError(null);
+      await action();
+      setReloadNonce((n) => n + 1);
+    } catch (caught) {
+      const message =
+        caught instanceof Error
+          ? caught.message
+          : "Could not save centre record.";
+      setLiveError(message);
+      throw new Error(message);
+    }
+  }, []);
 
-  const records = isLiveMode ? liveRecords : previewRecords;
+  const records = isLiveMode ? liveRecords : emptyLiveRecords;
   const studentAttendance = isLiveMode
     ? liveStudentAttendance
-    : previewStudentAttendance;
+    : emptyStudentAttendance;
 
   const value = useMemo<AdminPreviewContextValue>(
     () => ({
@@ -344,28 +350,26 @@ export function AdminPreviewProvider({ children }: { children: ReactNode }) {
       isLiveMode,
       liveLoading,
       liveError,
+      activities: isLiveMode ? activities : [],
+      materials: isLiveMode ? materials : [],
       refreshLiveRecords,
-      studentReadAnnouncementIds,
-      studentSavedResourceIds,
-      studentReviewedActivityIds,
-      teacherReadAnnouncementIds,
-      addStudentAttendance: (record) => {
-        if (!isLiveMode) {
-          setPreviewStudentAttendance((current) => [record, ...current]);
+      submitAttendance: async (classId, lessonDate, entries) => {
+        const csrf = getCsrfToken();
+        if (!isLiveMode || !csrf) {
+          throw new Error("A verified centre session is required.");
         }
+        await mutateLive(() =>
+          fetchBffJson("/api/centre/attendance", csrf, "POST", {
+            classId,
+            lessonDate,
+            entries,
+          }),
+        );
       },
-      toggleStudentAnnouncementRead: (id) =>
-        toggleId(setStudentReadAnnouncementIds, id),
-      toggleStudentResourceSaved: (id) =>
-        toggleId(setStudentSavedResourceIds, id),
-      toggleStudentActivityReviewed: (id) =>
-        toggleId(setStudentReviewedActivityIds, id),
-      toggleTeacherAnnouncementRead: (id) =>
-        toggleId(setTeacherReadAnnouncementIds, id),
-      addRecord: (section, record) => {
+      addRecord: async (section, record) => {
         const csrf = getCsrfToken();
         if (isLiveMode && csrf) {
-          void mutateLive(async () => {
+          await mutateLive(async () => {
             if (section === "students") {
               const cls = liveRecords.classes.find(
                 (c) => c.name === record.className,
@@ -435,21 +439,18 @@ export function AdminPreviewProvider({ children }: { children: ReactNode }) {
                 dueDate: record.dueDate,
                 status: "outstanding",
               });
+            } else {
+              throw new Error(`Creating ${section} is not supported by the backend.`);
             }
           });
           return;
         }
-        setPreviewRecords((current) =>
-          synchronizeRelationships({
-            ...current,
-            [section]: [record, ...current[section]],
-          }),
-        );
+        throw new Error("A verified centre session is required.");
       },
-      updateRecord: (section, record) => {
+      updateRecord: async (section, record) => {
         const csrf = getCsrfToken();
         if (isLiveMode && csrf) {
-          void mutateLive(async () => {
+          await mutateLive(async () => {
             if (section === "students") {
               await fetchBffJson(
                 `/api/centre/students/${record.id}`,
@@ -490,53 +491,18 @@ export function AdminPreviewProvider({ children }: { children: ReactNode }) {
                   teacherId: teacher?.id ?? null,
                 },
               );
+            } else {
+              throw new Error(`Updating ${section} is not supported by the backend.`);
             }
           });
           return;
         }
-        const previousRecord = previewRecords[section].find(
-          (item) => item.id === record.id,
-        );
-        setPreviewRecords((current) => {
-          const next: PreviewRecords = {
-            ...current,
-            [section]: current[section].map((item) =>
-              item.id === record.id ? record : item,
-            ),
-          };
-          if (previousRecord && section === "students") {
-            next.fees = current.fees.map((fee) =>
-              fee.student === previousRecord.name
-                ? { ...fee, student: record.name }
-                : fee,
-            );
-          }
-          if (previousRecord && section === "teachers") {
-            next.classes = current.classes.map((classRecord) =>
-              classRecord.teacher === previousRecord.name
-                ? { ...classRecord, teacher: record.name }
-                : classRecord,
-            );
-            next.timetable = current.timetable.map((entry) =>
-              entry.teacher === previousRecord.name
-                ? { ...entry, teacher: record.name }
-                : entry,
-            );
-          }
-          if (previousRecord && section === "classes") {
-            next.students = current.students.map((student) =>
-              student.className === previousRecord.name
-                ? { ...student, className: record.name }
-                : student,
-            );
-          }
-          return synchronizeRelationships(next);
-        });
+        throw new Error("A verified centre session is required.");
       },
-      removeRecord: (section, recordId) => {
+      removeRecord: async (section, recordId) => {
         const csrf = getCsrfToken();
         if (isLiveMode && csrf) {
-          void mutateLive(async () => {
+          await mutateLive(async () => {
             if (section === "students") {
               await fetchBffJson(
                 `/api/centre/students/${recordId}`,
@@ -561,16 +527,13 @@ export function AdminPreviewProvider({ children }: { children: ReactNode }) {
                 csrf,
                 "DELETE",
               );
+            } else {
+              throw new Error(`Removing ${section} is not supported by the backend.`);
             }
           });
           return;
         }
-        setPreviewRecords((current) =>
-          synchronizeRelationships({
-            ...current,
-            [section]: current[section].filter((item) => item.id !== recordId),
-          }),
-        );
+        throw new Error("A verified centre session is required.");
       },
     }),
     [
@@ -579,20 +542,23 @@ export function AdminPreviewProvider({ children }: { children: ReactNode }) {
       liveError,
       liveLoading,
       liveRecords,
+      activities,
+      materials,
       mutateLive,
-      previewRecords,
       records,
       refreshLiveRecords,
       studentAttendance,
-      studentReadAnnouncementIds,
-      studentReviewedActivityIds,
-      studentSavedResourceIds,
-      teacherReadAnnouncementIds,
     ],
   );
 
   return (
     <AdminPreviewContext.Provider value={value}>
+      {isLiveMode && liveError ? (
+        <div className="preview-data-notice" role="alert">
+          <p>Could not load live centre records: {liveError}</p>
+          <button onClick={refreshLiveRecords} type="button">Retry</button>
+        </div>
+      ) : null}
       {children}
     </AdminPreviewContext.Provider>
   );

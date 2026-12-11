@@ -7,7 +7,6 @@ import { Suspense } from "react";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { teacherSections } from "@/content/teacher-sections";
-import { WorkspacePreviews } from "@/components/dashboard/workspace-previews";
 import { AuthSessionBadge } from "@/components/auth/auth-session-provider";
 
 const navigationItems = [
@@ -94,7 +93,7 @@ export function TeacherShell({ children }: { children: ReactNode }) {
           <span aria-hidden="true">T</span>
           <div>
             <strong>Teacher access</strong>
-            <small>Preview · not connected</small>
+            <small>Centre workspace</small>
           </div>
         </div>
       </aside>
@@ -129,7 +128,6 @@ export function TeacherShell({ children }: { children: ReactNode }) {
           <div className="teacher-preview-badge">
             <AuthSessionBadge />
           </div>
-          <WorkspacePreviews />
         </header>
 
         <div
@@ -149,7 +147,7 @@ export function TeacherShell({ children }: { children: ReactNode }) {
         </main>
         <footer className="teacher-footer">
           <span>STOICS Educational Institute and Services</span>
-          <span>Teacher workspace · Preview only</span>
+          <span>Teacher workspace · Centre records</span>
         </footer>
       </div>
     </div>

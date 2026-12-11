@@ -22,7 +22,7 @@ export const adminSections = [
     columns: ["Student", "Learning pathway", "Class", "Status"],
     emptyTitle: "Student records will appear here",
     emptyDescription:
-      "Connect the student management service to securely load and manage centre records.",
+      "No student records were returned for this centre.",
   },
   {
     slug: "teachers",
@@ -35,7 +35,7 @@ export const adminSections = [
     columns: ["Teacher", "Specialism", "Classes", "Status"],
     emptyTitle: "Teacher records will appear here",
     emptyDescription:
-      "Connect the teacher management service to securely load and manage staff records.",
+      "No teacher records were returned for this centre.",
   },
   {
     slug: "classes",
@@ -48,7 +48,7 @@ export const adminSections = [
     columns: ["Class", "Learning pathway", "Teacher", "Students"],
     emptyTitle: "Classes will appear here",
     emptyDescription:
-      "Connect the class management service to create and maintain learning groups.",
+      "No classes were returned for this centre.",
   },
   {
     slug: "attendance",
@@ -61,7 +61,7 @@ export const adminSections = [
     columns: ["Date", "Class", "Present", "Absent"],
     emptyTitle: "Attendance records will appear here",
     emptyDescription:
-      "Attendance data will be available when the protected attendance service is connected.",
+      "No attendance records were returned for this centre.",
   },
   {
     slug: "timetable",
@@ -74,7 +74,7 @@ export const adminSections = [
     columns: ["Day", "Time", "Class", "Teacher", "Location"],
     emptyTitle: "Timetable sessions will appear here",
     emptyDescription:
-      "Connect the scheduling service to load and manage the centre timetable.",
+      "No timetable sessions were returned for this centre.",
   },
   {
     slug: "announcements",
@@ -87,7 +87,7 @@ export const adminSections = [
     columns: ["Announcement", "Audience", "Published", "Status"],
     emptyTitle: "Announcements will appear here",
     emptyDescription:
-      "Connect the announcements service before creating or publishing centre communications.",
+      "No announcements were returned for this centre.",
   },
   {
     slug: "fees",
@@ -100,7 +100,7 @@ export const adminSections = [
     columns: ["Student", "Fee item", "Due date", "Amount", "Payment status"],
     emptyTitle: "Fee and payment records will appear here",
     emptyDescription:
-      "Financial records are not loaded. Connect the protected fees service before reviewing or recording payments.",
+      "No fee records were returned for this centre.",
   },
 ] as const satisfies readonly AdminSection[];
 
