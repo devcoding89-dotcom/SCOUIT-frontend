@@ -3,6 +3,12 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 
+const portals = [
+  { href: "/admin", label: "Admin portal", description: "Centre operations" },
+  { href: "/teacher", label: "Teacher portal", description: "Teaching workspace" },
+  { href: "/student", label: "Student portal", description: "Learning workspace" },
+];
+
 export function PortalMenu() {
   const menuRef = useRef<HTMLDetailsElement>(null);
 
@@ -36,11 +42,16 @@ export function PortalMenu() {
     >
       <summary>Portals</summary>
       <div className="public-portal-panel">
-        <p>Centre access</p>
-        <Link href="/sign-in">Sign in to this centre</Link>
+        <p>Choose your portal</p>
+        {portals.map((portal) => (
+          <Link href={portal.href} key={portal.href}>
+            <strong>{portal.label}</strong>
+            <span>{portal.description}</span>
+          </Link>
+        ))}
         <small>
-          After sign-in, access is limited to the centre workspace authorized
-          for your account.
+          Sign-in is required. You can only access the portal assigned to your
+          verified centre account.
         </small>
       </div>
     </details>
